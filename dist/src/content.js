@@ -3,12 +3,18 @@
   globalThis.__trueCostContentReady = true;
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === "ANALYZE_POLICY_PAGE") {
+      const capturedAt = new Date().toISOString();
+      const analysis = globalThis.TrueCostCore.extractPolicyPage(document, window.location, capturedAt);
+      sendResponse({ type: "ANALYSIS_RESULT", analysis });
+      return undefined;
+    }
     if (message?.type !== "ANALYZE") return undefined;
-    analyze(message.settings || {}).then((analysis) => sendResponse({ type: "ANALYSIS_RESULT", analysis }));
+    analyze().then((analysis) => sendResponse({ type: "ANALYSIS_RESULT", analysis }));
     return true;
   });
 
-  async function analyze(settings) {
+  async function analyze() {
     const capturedAt = new Date().toISOString();
     const analysis = globalThis.TrueCostCore.extractPage(document, window.location, capturedAt);
     if (!analysis.supported || !analysis.policy.sourceUrl) return analysis;

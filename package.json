@@ -6,6 +6,10 @@
   "scripts": {
     "test": "node --test",
     "lint": "node scripts/lint.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "check:package": "node scripts/package-check.mjs"
+  },
+  "devDependencies": {
+    "linkedom": "^0.18.12"
   }
 }

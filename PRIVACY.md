@@ -12,7 +12,7 @@ The extension does not request `all_urls`, does not read cookies or browsing his
 
 ## Network Behavior
 
-The content analyzer may fetch a publicly linked return-policy page only when it is same-origin with the active product page. No page content is sent to a server. Cross-origin policies are left as a source link with unknown fields.
+The content analyzer may fetch a publicly linked return-policy page only when it is same-origin with the active product page. No page content is sent to a server. For cross-origin policies, the user must open the policy page themselves and explicitly click **Analyze current policy page**; the extension then reads only that active tab through `activeTab`.
 
 ## Interpretation
 
