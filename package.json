@@ -1,0 +1,11 @@
+{
+  "name": "true-cost-chrome-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Evidence-first current cost and return-risk decision bar for Chrome.",
+  "scripts": {
+    "test": "node --test",
+    "lint": "node scripts/lint.mjs",
+    "build": "node scripts/build.mjs"
+  }
+}

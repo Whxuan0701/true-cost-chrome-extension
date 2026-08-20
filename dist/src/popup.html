@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>True Cost</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="header">
+        <div>
+          <p class="eyebrow">TRUE COST</p>
+          <h1>Purchase decision bar</h1>
+        </div>
+        <span id="adapter-badge" class="badge muted">Local only</span>
+      </header>
+
+      <section class="settings" aria-labelledby="settings-title">
+        <div class="section-heading">
+          <h2 id="settings-title">Destination</h2>
+          <span class="helper">Used for context, not tax guarantees</span>
+        </div>
+        <div class="settings-grid">
+          <label>Country
+            <select id="country">
+              <option value="DE">Germany</option>
+              <option value="FR">France</option>
+              <option value="NL">Netherlands</option>
+            </select>
+          </label>
+          <label>Display currency
+            <select id="currency">
+              <option value="EUR">EUR</option>
+              <option value="GBP">GBP</option>
+              <option value="USD">USD</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <button id="analyze" class="primary" type="button">Analyze current page</button>
+      <p id="status" class="status" role="status">Ready to analyze the active tab.</p>
+
+      <section id="empty-state" class="empty-state" aria-live="polite">
+        <div class="empty-icon">◎</div>
+        <h2>Evidence before checkout</h2>
+        <p>Open an eBay listing or Shopify product page, then analyze it here.</p>
+      </section>
+
+      <section id="result" hidden aria-live="polite">
+        <div class="product-heading">
+          <div>
+            <p class="eyebrow">CURRENT PAGE</p>
+            <h2 id="product-title">Product</h2>
+          </div>
+          <div id="total-status" class="status-chip">UNKNOWN</div>
+        </div>
+
+        <div class="total-card">
+          <span>Confirmed total</span>
+          <strong id="confirmed-total">Unknown</strong>
+          <small id="estimated-total"></small>
+        </div>
+        <p id="total-note" class="notice"></p>
+
+        <section class="result-section">
+          <div class="section-heading"><h3>Cost evidence</h3><span class="helper">Captured from this page</span></div>
+          <div id="evidence-list" class="evidence-list"></div>
+        </section>
+
+        <section class="result-section">
+          <div class="section-heading"><h3>Return risk</h3><span class="helper">Original policy text</span></div>
+          <div id="policy-card" class="policy-card"></div>
+        </section>
+      </section>
+
+      <footer>
+        Estimates can change with address, variant, membership, carrier, or customs decisions. This is decision support, not tax or legal advice.
+      </footer>
+    </main>
+    <script src="../src/core.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
