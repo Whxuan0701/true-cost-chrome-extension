@@ -18,6 +18,8 @@
     const symbolMatch = raw.match(/[€£$]/);
     const currency = normalizeCurrency(codeMatch?.[1]) || CURRENCY_SYMBOLS[symbolMatch?.[0]] || normalizeCurrency(hintCurrency);
     if (!currency) return { amount: null, currency: null, raw };
+    const explicitValues = raw.match(/(?:EUR|GBP|USD|[€£$])\s*[0-9][0-9.,]*/gi) || [];
+    if (explicitValues.length > 1) return { amount: null, currency, raw };
     const numberText = raw.replace(/[^0-9,.-]/g, "");
     if (!numberText || !/[0-9]/.test(numberText)) return { amount: null, currency, raw };
     const lastComma = numberText.lastIndexOf(",");
@@ -113,6 +115,9 @@
     if (adapter === "unsupported") {
       return emptyAnalysis("unsupported", "This page is outside the MVP's eBay and Shopify adapters.");
     }
+    if (!isProductPage(document, location, adapter)) {
+      return emptyAnalysis(adapter, "This is not a supported product page.");
+    }
     const bodyText = String(document?.body?.innerText || document?.body?.textContent || "").replace(/\s+/g, " ").trim();
     const title = String(document?.querySelector?.("h1")?.textContent || document?.title || "").trim();
     const evidence = [];
@@ -123,10 +128,10 @@
       "#prcIsum"
     ], bodyText);
     evidence.push(makeEvidence({ kind: "price", label: "Product", value: price.amount, currency: price.currency, status: price.amount === null ? "unknown" : "confirmed", sourceUrl, excerpt: price.raw || "Product price not found", capturedAt }));
-    const shipping = findLabeledMoney(bodyText, /shipping|delivery|versand|livraison/i, price.currency);
+    const shipping = findShipping(document, bodyText, price.currency);
     evidence.push(makeEvidence({ kind: "shipping", label: "Shipping", value: shipping.amount, currency: shipping.currency || price.currency, status: shipping.amount === null ? "unknown" : "confirmed", sourceUrl, excerpt: shipping.raw || "Shipping not shown on this page", capturedAt }));
     const tax = findLabeledMoney(bodyText, /sales tax|vat|tax included|mwst|mehrwertsteuer/i, price.currency);
-    if (tax.amount !== null) evidence.push(makeEvidence({ kind: "tax", label: "Tax", value: tax.amount, currency: tax.currency || price.currency, status: "confirmed", sourceUrl, excerpt: tax.raw, capturedAt }));
+    evidence.push(makeEvidence({ kind: "tax", label: "Tax", value: tax.amount, currency: tax.currency || price.currency, status: tax.amount === null ? "unknown" : "confirmed", sourceUrl, excerpt: tax.raw || "Tax not shown as a numeric value on this page", capturedAt }));
     const policyUrl = findPolicyUrl(document, sourceUrl);
     const totals = calculateTotals(evidence);
     return {
@@ -144,7 +149,32 @@
     };
   }
 
+  function extractPolicyPage(document, location, capturedAt) {
+    const sourceUrl = String(location?.href || "");
+    const text = String(document?.body?.innerText || document?.body?.textContent || "").replace(/\s+/g, " ").trim();
+    const policy = parsePolicyText(text, sourceUrl);
+    policy.capturedAt = capturedAt;
+    const base = {
+      policyOnly: true,
+      adapter: "policy",
+      title: String(document?.querySelector?.("h1")?.textContent || document?.title || "Return policy").trim(),
+      currency: null,
+      confirmedTotal: null,
+      estimatedTotal: null,
+      totalStatus: "unknown",
+      unknownLabels: [],
+      policy
+    };
+    if (policy.status === "unknown") {
+      return { ...base, supported: false, evidence: [], emptyReason: "No supported return-policy terms were found on this page." };
+    }
+    const evidence = [makeEvidence({ kind: "policy", label: "Return policy", status: policy.status, sourceUrl, excerpt: policy.excerpt, capturedAt })];
+    return { ...base, supported: true, evidence, emptyReason: null };
+  }
+
   function shopifyPrice(document) {
+    const visible = firstMoney(document, ['[itemprop="price"]', '[data-product-price]', '.price-item--regular', '.price'], String(document?.body?.innerText || ""));
+    if (visible.amount !== null) return visible;
     const script = document?.querySelector?.('script[type="application/ld+json"]');
     if (script?.textContent) {
       try {
@@ -156,7 +186,25 @@
         // Fall through to visible price selectors.
       }
     }
-    return firstMoney(document, ['meta[property="product:price:amount"]', '[itemprop="price"]'], String(document?.body?.innerText || ""));
+    const metaAmount = document?.querySelector?.('meta[property="product:price:amount"]');
+    const metaCurrency = document?.querySelector?.('meta[property="product:price:currency"]');
+    return parseMoney(String(metaAmount?.content || ""), metaCurrency?.content);
+  }
+
+  function findShipping(document, bodyText, hintCurrency) {
+    const selectors = ['[data-testid="ux-labels-textual-display"]', '[data-testid="shipping-section"]', '.shipping', '[data-shipping]'];
+    for (const selector of selectors) {
+      const nodes = document?.querySelectorAll?.(selector) || [];
+      for (const node of nodes) {
+        const raw = String(node?.textContent || "").replace(/\s+/g, " ").trim();
+        if (/free shipping|free delivery|kostenloser versand|versandkostenfrei/i.test(raw)) return { amount: 0, currency: normalizeCurrency(hintCurrency), raw };
+        const parsed = parseMoney(raw, hintCurrency);
+        if (parsed.amount !== null) return parsed;
+      }
+    }
+    const freeMatch = String(bodyText || "").match(/free shipping(?: to [^.]+)?|free delivery|kostenloser versand|versandkostenfrei/i);
+    if (freeMatch) return { amount: 0, currency: normalizeCurrency(hintCurrency), raw: freeMatch[0] };
+    return findLabeledMoney(bodyText, /shipping|delivery|versand|livraison/i, hintCurrency);
   }
 
   function firstMoney(document, selectors, fallbackText) {
@@ -190,6 +238,20 @@
     return null;
   }
 
+  function isProductPage(document, location, adapter) {
+    const pathname = String(location?.pathname || "");
+    if (adapter === "ebay") return /\/itm\//i.test(pathname);
+    if (/\/products\//i.test(pathname)) return true;
+    const scripts = document?.querySelectorAll?.('script[type="application/ld+json"]') || [];
+    return [...scripts].some((script) => {
+      try {
+        const data = JSON.parse(script.textContent || "null");
+        const values = Array.isArray(data) ? data : [data];
+        return values.some((value) => value?.["@type"] === "Product");
+      } catch { return false; }
+    });
+  }
+
   function findSentence(text, patterns) {
     const sentences = String(text || "").split(/(?<=[.!?])\s+/);
     return sentences.find((sentence) => patterns.some((pattern) => pattern.test(sentence))) || null;
@@ -207,5 +269,5 @@
     return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 
-  return { normalizeCurrency, parseMoney, makeEvidence, calculateTotals, parsePolicyText, detectAdapter, extractPage };
+  return { normalizeCurrency, parseMoney, makeEvidence, calculateTotals, parsePolicyText, detectAdapter, extractPage, extractPolicyPage };
 });

@@ -22,9 +22,13 @@ h3 { margin-bottom: 0; font-size: 13px; }
 label { display: grid; gap: 5px; font-size: 11px; color: #546166; }
 select { width: 100%; border: 1px solid #c8d1d4; border-radius: 6px; background: #fff; color: #1c2529; padding: 8px; font: inherit; font-size: 12px; }
 .helper { color: #718087; font-size: 10px; line-height: 1.4; text-align: right; }
-.primary { width: 100%; margin: 14px 0 8px; border: 0; border-radius: 7px; background: #157a78; color: #fff; padding: 10px 12px; font-size: 13px; font-weight: 750; cursor: pointer; }
+.actions { display: grid; grid-template-columns: 1fr; gap: 7px; margin: 14px 0 8px; }
+.primary, .secondary { width: 100%; border-radius: 7px; padding: 10px 12px; font-size: 13px; font-weight: 750; cursor: pointer; }
+.primary { border: 0; background: #157a78; color: #fff; }
+.secondary { border: 1px solid #9db4b6; background: #fff; color: #31595a; }
 .primary:hover { background: #0f6664; }
-.primary:disabled { opacity: .55; cursor: wait; }
+.secondary:hover { background: #edf5f4; }
+.primary:disabled, .secondary:disabled { opacity: .55; cursor: wait; }
 .status { min-height: 18px; margin-bottom: 12px; color: #657279; font-size: 11px; }
 .empty-state { padding: 28px 18px; border: 1px dashed #b8c6c9; border-radius: 8px; background: #fff; text-align: center; }
 .empty-icon { display: grid; place-items: center; width: 30px; height: 30px; margin: 0 auto 10px; border: 1px solid #82b7b4; border-radius: 50%; color: #157a78; font-size: 20px; }

@@ -39,7 +39,10 @@
         </div>
       </section>
 
-      <button id="analyze" class="primary" type="button">Analyze current page</button>
+      <div class="actions">
+        <button id="analyze" class="primary" type="button">Analyze product page</button>
+        <button id="analyze-policy" class="secondary" type="button">Analyze current policy page</button>
+      </div>
       <p id="status" class="status" role="status">Ready to analyze the active tab.</p>
 
       <section id="empty-state" class="empty-state" aria-live="polite">
@@ -57,14 +60,14 @@
           <div id="total-status" class="status-chip">UNKNOWN</div>
         </div>
 
-        <div class="total-card">
+        <div id="cost-summary" class="total-card">
           <span>Confirmed total</span>
           <strong id="confirmed-total">Unknown</strong>
           <small id="estimated-total"></small>
         </div>
         <p id="total-note" class="notice"></p>
 
-        <section class="result-section">
+        <section id="cost-evidence-section" class="result-section">
           <div class="section-heading"><h3>Cost evidence</h3><span class="helper">Captured from this page</span></div>
           <div id="evidence-list" class="evidence-list"></div>
         </section>

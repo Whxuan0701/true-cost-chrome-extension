@@ -4,6 +4,7 @@
     country: document.querySelector("#country"),
     currency: document.querySelector("#currency"),
     analyze: document.querySelector("#analyze"),
+    analyzePolicy: document.querySelector("#analyze-policy"),
     status: document.querySelector("#status"),
     empty: document.querySelector("#empty-state"),
     result: document.querySelector("#result"),
@@ -13,6 +14,8 @@
     confirmed: document.querySelector("#confirmed-total"),
     estimated: document.querySelector("#estimated-total"),
     totalNote: document.querySelector("#total-note"),
+    costSummary: document.querySelector("#cost-summary"),
+    costEvidenceSection: document.querySelector("#cost-evidence-section"),
     evidence: document.querySelector("#evidence-list"),
     policy: document.querySelector("#policy-card")
   };
@@ -29,6 +32,7 @@
     elements.country.addEventListener("change", saveSettings);
     elements.currency.addEventListener("change", saveSettings);
     elements.analyze.addEventListener("click", analyzeCurrentTab);
+    elements.analyzePolicy.addEventListener("click", analyzeCurrentPolicyPage);
   }
 
   async function saveSettings() {
@@ -60,6 +64,27 @@
     }
   }
 
+  async function analyzeCurrentPolicyPage() {
+    elements.analyzePolicy.disabled = true;
+    setStatus("Reading return-policy terms from the active page…");
+    try {
+      const tab = await activeHttpTab();
+      await injectAnalyzer(tab.id);
+      const response = await chrome.tabs.sendMessage(tab.id, { type: "ANALYZE_POLICY_PAGE" });
+      const analysis = response?.analysis;
+      if (!analysis) throw new Error("The page did not return a policy analysis.");
+      await chrome.storage.local.set({ trueCostLastAnalysis: analysis });
+      render(analysis);
+      setStatus(analysis.supported ? "Policy evidence captured locally." : analysis.emptyReason);
+    } catch (error) {
+      elements.empty.hidden = false;
+      elements.result.hidden = true;
+      setStatus(error.message || "Could not analyze this policy page.");
+    } finally {
+      elements.analyzePolicy.disabled = false;
+    }
+  }
+
   function render(analysis) {
     if (!analysis.supported) {
       elements.empty.hidden = false;
@@ -75,6 +100,15 @@
     elements.title.textContent = analysis.title || "Untitled product";
     elements.totalStatus.textContent = statusLabel(analysis.totalStatus);
     elements.totalStatus.className = `status-chip ${analysis.totalStatus}`;
+    elements.costSummary.hidden = Boolean(analysis.policyOnly);
+    elements.totalNote.hidden = Boolean(analysis.policyOnly);
+    elements.costEvidenceSection.hidden = Boolean(analysis.policyOnly);
+    if (analysis.policyOnly) {
+      elements.totalStatus.textContent = statusLabel(analysis.policy?.status);
+      elements.totalStatus.className = `status-chip ${analysis.policy?.status || "unknown"}`;
+      elements.policy.innerHTML = renderPolicy(analysis.policy);
+      return;
+    }
     elements.confirmed.textContent = formatTotal(analysis.confirmedTotal, analysis.currency);
     elements.estimated.textContent = analysis.estimatedTotal !== null && analysis.estimatedTotal !== analysis.confirmedTotal
       ? `With estimates: ${formatTotal(analysis.estimatedTotal, analysis.currency)}` : "";
@@ -114,6 +148,14 @@
   }
 
   function setStatus(message) { elements.status.textContent = message; }
+  async function activeHttpTab() {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id || !/^https?:/i.test(tab.url || "")) throw new Error("Open a regular HTTP or HTTPS page first.");
+    return tab;
+  }
+  async function injectAnalyzer(tabId) {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["src/core.js", "src/content.js"] });
+  }
   function escapeHtml(value) { return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]); }
   function escapeAttribute(value) { return escapeHtml(value); }
 })();
